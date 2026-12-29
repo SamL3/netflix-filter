@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Netflix Filter</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme:light)">
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--panel:#fff;--ink:#17191d;--dim:#5b616b;--line:#d5d9df;--accent:#0b6e69;--no:#b3261e;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#121417;--panel:#1c1f24;--ink:#eef0f3;--dim:#a5acb8;--line:#363b44;--accent:#5cd0c7;--no:#ff9a90;--on:#0c1514}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px 16px}
+h1{margin:0 0 16px;font-size:26px;display:flex;align-items:center;gap:12px}#gate h1{margin:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}header h1{margin:0}.who{display:flex;align-items:center;gap:8px}.who select{max-width:150px}
+#choose .row{margin-top:14px}#choose .meta{margin:14px 0 0}.group{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}#profmsg:empty{display:none}
+#setuplink{all:unset;cursor:pointer;color:var(--dim);text-decoration:underline;padding:8px 0}#setuplink:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#setup{margin-top:28px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+summary{cursor:pointer;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+label.check{display:flex;gap:8px;align-items:center;color:var(--ink);min-height:40px}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;min-height:40px;max-width:100%}
+input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--accent)}
+button{cursor:pointer}button:disabled{opacity:.55;cursor:default}
+button.main{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[data-state=no]{background:var(--no);color:var(--on);border-color:var(--no);text-decoration:line-through}
+h2{font-size:18px;margin:0;display:flex;align-items:center;gap:10px}h2 small{font-weight:400;color:var(--dim);font-size:14px}
+h2 span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on);font-size:15px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.load{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}.load select{min-width:220px}.load .meta,#savemsg{margin:0}#savemsg:not(:empty){margin-top:12px}
+.word{max-width:460px;margin-bottom:14px}.runbar{display:flex;align-items:center;gap:20px}#go{padding:10px 28px;font-size:17px}
+#del,.danger{color:var(--no)}
+fieldset{border:0;padding:0;margin:16px 0}legend{font-size:14px;color:var(--dim);padding:0;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chips button{min-height:36px;padding:5px 12px;border-radius:18px;font-size:14px}
+#status{min-height:24px;margin:8px 0 14px;color:var(--dim)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card img,.noimg{width:100%;aspect-ratio:2/3;object-fit:cover;background:var(--line);display:block}
+.body{padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
+.body a{color:var(--ink);font-weight:600}
+.watched img,.watched .noimg{opacity:.35}.watched .body button{color:var(--accent);border-color:var(--accent)}
+.meta{font-size:13px;color:var(--dim)}.body button{margin-top:auto;font-size:14px;min-height:36px;padding:5px}
+#more{display:block;margin:20px auto}footer{font-size:13px;color:var(--dim);margin-top:28px}
+#gate{max-width:420px;margin:12vh auto 0;display:grid;gap:14px}#gate p{margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<form id="gate" class="panel" hidden><h1><img src="/icon.svg" alt="" width="36" height="36">Netflix Filter</h1>
+<label>Access key<input id="access" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx" required></label>
+<button class="main">Open</button><p class="meta" id="gatemsg" role="status">This browser will remember it.</p></form>
+<main id="app" hidden>
+<header><h1><img src="/icon.svg" alt="" width="36" height="36">Netflix Filter</h1><label class="who">Profile<select id="who"></select></label></header>
+<section class="panel" id="choose" hidden><h2>Who is watching on this browser?</h2><div class="row" id="chooser"></div><p class="meta">This browser will remember your choice.</p></section>
+<section class="panel" id="criteria">
+<div class="head"><h2><span>1</span>Set your search</h2><button id="clear">Clear all</button></div>
+<div class="row load"><label>Start from a saved search<select id="saved"></select></label><p class="meta" id="state" role="status"></p></div>
+<label class="word">Word in the title or topic (optional)<input id="q" type="search" maxlength="100" enterkeyhint="search" placeholder="e.g. heist, wedding, time travel"></label>
+<div class="row">
+<label>Type<select id="type"><option value="both">Movies and series</option><option value="movie">Movies</option><option value="tv">Series</option></select></label>
+<label>Film industry<select id="style"></select></label>
+<label>Original language<select id="lang"></select></label>
+<label>Minimum score (of 10)<select id="score"><option value="0">Any</option><option>5</option><option>6</option><option>6.5</option><option>7</option><option>7.5</option><option>8</option><option>8.5</option></select></label>
+<label>Sort by<select id="sort"><option value="popularity">Popularity</option><option value="vote_average">Highest score</option><option value="date">Newest</option></select></label>
+<label class="check"><input type="checkbox" id="unseen" checked>Only not started</label>
+</div>
+<fieldset><legend>Genres: click once to include, twice to exclude, three times to clear</legend><div class="chips" id="genres"></div><label style="margin-top:12px;max-width:260px">Included genres<select id="match"><option value="any">Match any of them</option><option value="all">Match all of them</option></select></label></fieldset>
+</section>
+<section class="panel" id="saving">
+<div class="head"><h2><span>2</span>Save it <small>(optional)</small></h2></div>
+<div class="row"><button id="update" hidden></button>
+<label>Save as a new search<input id="name" maxlength="80" placeholder="e.g. Korean thrillers"></label><button id="save">Save as new</button>
+<button id="del" hidden></button></div>
+<p class="meta" id="savemsg" role="status"></p>
+</section>
+<section class="panel runbar"><h2><span>3</span>Run it</h2><button class="main" id="go">Run search</button></section>
+<div id="status" role="status"></div><div id="grid"></div><button id="more" hidden>Load more</button>
+<section class="panel" id="setup" hidden><div class="head"><h2>Setup</h2><button id="setupclose">Close</button></div>
+<div class="row">
+<label><span>Netflix viewing history for <b class="whoname"></b> (CSV)</span><input id="csv" type="file" accept=".csv,text/csv"></label>
+<label>Country<select id="region"><option>US</option><option>CA</option><option>GB</option><option>AU</option><option>FR</option><option>DE</option><option>LB</option></select></label>
+</div><p class="meta" id="histinfo"></p><div class="group"><div class="row"><label>Add a profile<input id="newprofile" maxlength="40" placeholder="Same name as on Netflix"></label><button id="addprofile">Add</button>
+<label><span>Rename <b class="whoname"></b></span><input id="rename" maxlength="40"></label><button id="renamebtn">Rename</button><button id="delprofile" class="danger"></button></div><p class="meta" id="profmsg" role="status"></p></div>
+<div class="group"></div><button id="forget">Forget access key on this browser</button></section>
+<footer>This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data by JustWatch.<br><button id="setuplink" aria-expanded="false" aria-controls="setup">Setup</button></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('nf_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('nf_'+k,JSON.stringify(v))}catch{}}};
+// name: [movie genre id, series genre id]
+const G={Action:[28,10759],Adventure:[12,10759],Animation:[16,16],Comedy:[35,35],Crime:[80,80],Documentary:[99,99],Drama:[18,18],Family:[10751,10751],Fantasy:[14,10765],History:[36,0],Horror:[27,0],Kids:[0,10762],Music:[10402,0],Mystery:[9648,9648],Reality:[0,10764],Romance:[10749,0],'Sci-Fi':[878,10765],Thriller:[53,0],War:[10752,10768],Western:[37,37]};
+const L={'':'Any',en:'English',ar:'Arabic',zh:'Chinese (Mandarin)',cn:'Chinese (Cantonese)',da:'Danish',nl:'Dutch',fr:'French',de:'German',he:'Hebrew',hi:'Hindi',id:'Indonesian',it:'Italian',ja:'Japanese',kn:'Kannada',ko:'Korean',ml:'Malayalam',mr:'Marathi',no:'Norwegian',pl:'Polish',pt:'Portuguese',pa:'Punjabi',ru:'Russian',es:'Spanish',sv:'Swedish',ta:'Tamil',te:'Telugu',th:'Thai',tr:'Turkish',ur:'Urdu'};
+// value: [label, original language, country of origin, TMDB keyword]
+const S={'':['Any'],bollywood:['Bollywood (Hindi)','hi','IN'],tollywood:['Tollywood (Telugu)','te','IN'],kollywood:['Kollywood (Tamil)','ta','IN'],mollywood:['Mollywood (Malayalam)','ml','IN'],sandalwood:['Sandalwood (Kannada)','kn','IN'],marathi:['Marathi cinema','mr','IN'],punjabi:['Punjabi cinema','pa','IN'],india:['All Indian','','IN'],pakistan:['Pakistani','','PK'],korea:['Korean','ko','KR'],anime:['Japanese anime','ja','JP','210024'],hongkong:['Hong Kong','','HK'],turkey:['Turkish','tr','TR'],egypt:['Egyptian','ar','EG'],nollywood:['Nollywood (Nigeria)','','NG']};
+for(const [k,v] of Object.entries(L))$('lang').add(new Option(v,k));
+for(const [k,v] of Object.entries(S))$('style').add(new Option(v[0],k));
+// An industry sets its own language; picking a different language clears the industry.
+$('style').onchange=()=>{$('lang').value=S[$('style').value][1]||''};
+$('lang').onchange=()=>{const l=S[$('style').value][1];if(l&&l!==$('lang').value)$('style').value=''};
+let picked=new Set(),without=new Set(),history=[],hidden=new Set(),profiles={},who='',saved={},access=store.get('access',''),run=0,cursor=null;
+let full,prefixes,unlocked;
+const ready=new Promise(r=>unlocked=r);
+async function api(path,body){const r=await fetch('/api/'+path,{headers:{'X-Access-Key':access,...(body&&{'Content-Type':'application/json'})},...(body&&{method:'POST',body:JSON.stringify(body)})});
+  const d=await r.json().catch(()=>({}));if(r.status===401){lock(d.error);throw Error(d.error)}
+  if(!r.ok)throw Error(d.error||'The server returned error '+r.status+'. Try again shortly.');return d}
+const change=(body,where='status')=>api('state',body).then(()=>true,e=>{$(where).textContent='Not saved. '+message(e);return false});
+const message=e=>e instanceof TypeError?'Could not reach the site. Check your connection.':e.message;
+function lock(msg){$('app').hidden=true;$('gate').hidden=false;$('gatemsg').textContent=msg||'This browser will remember it.';$('access').focus()}
+function apply(s){profiles=s.profiles;saved=s.filters;$('region').value=s.region;if(!saved[current])current='';listSaved();
+  const names=Object.keys(profiles),mine=store.get('profile','');
+  if(names.includes(mine))use(mine);else if(names.length===1)use(names[0]);else{use(names[0],false);choose()}}
+// Switches profile. The choice is remembered in this browser only.
+function use(name,remember=true){who=name;history=profiles[who].history;hidden=new Set(profiles[who].hidden);if(remember){store.set('profile',who);$('choose').hidden=true}
+  $('who').replaceChildren(...Object.keys(profiles).map(n=>new Option(n,n)));$('who').value=who;document.querySelectorAll('.whoname').forEach(e=>e.textContent=who);
+  clearTimeout(delArmed);delArmed=0;$('delprofile').textContent='Delete '+who;$('delprofile').hidden=Object.keys(profiles).length<2;index()}
+let delArmed=0;
+function choose(){$('choose').hidden=false;$('chooser').replaceChildren(...Object.keys(profiles).map(n=>{const b=document.createElement('button');b.className='main';b.textContent=n;b.onclick=()=>switchTo(n);return b}))}
+function switchTo(n){use(n);if(cursor)start()}
+// The first time this browser signs in, anything it saved before syncing existed is moved up.
+async function migrate(s){if(store.get('moved',false))return s;let n=0;
+  const f=store.get('saved',{}),h=store.get('hidden',[]),t=store.get('history',[]);
+  for(const [name,value] of Object.entries(f))if(!s.filters[name]){await api('state',{op:'saveFilter',name,value});n++}
+  if(h.length){await api('state',{op:'hide',profile:Object.keys(s.profiles)[0],ids:h});n++}
+  const first=Object.keys(s.profiles)[0];if(t.length&&!s.profiles[first].history.length){await api('state',{op:'history',profile:first,titles:t});n++}
+  store.set('moved',true);['key','saved','hidden','region','history'].forEach(k=>{try{localStorage.removeItem('nf_'+k)}catch{}});
+  return n?api('state'):s}
+async function open_(){try{const s=await migrate(await api('state'));store.set('access',access);$('gate').hidden=true;$('app').hidden=false;apply(s);unlocked()}
+  catch(e){if($('gate').hidden||$('gatemsg').textContent==='Checking…'){lock(message(e));$('access').value=access}}}
+$('gate').onsubmit=e=>{e.preventDefault();access=$('access').value.trim();$('gatemsg').textContent='Checking…';open_()};
+function setup(open){$('setup').hidden=!open;$('setuplink').setAttribute('aria-expanded',open);if(open)$('setup').scrollIntoView({block:'center'});else $('setuplink').focus()}
+$('setuplink').onclick=()=>setup($('setup').hidden);$('setupclose').onclick=()=>setup(false);
+$('who').onchange=()=>switchTo($('who').value);
+async function profileOp(body,next,done){$('profmsg').textContent='';if(!await change(body,'profmsg'))return;store.set('profile',next);apply(await api('state'));$('profmsg').textContent=done;if(cursor)start()}
+$('addprofile').onclick=()=>{const name=$('newprofile').value.trim();if(!name){$('profmsg').textContent='Type a name first.';return}$('newprofile').value='';profileOp({op:'addProfile',name},name,'Added “'+name+'” and switched to it.')};
+$('renamebtn').onclick=()=>{const to=$('rename').value.trim();if(!to){$('profmsg').textContent='Type the new name first.';return}$('rename').value='';profileOp({op:'renameProfile',name:who,to},to,'Renamed “'+who+'” to “'+to+'”.')};
+$('delprofile').onclick=()=>{if(!delArmed){$('delprofile').textContent='Click again to delete '+who+' and its history';delArmed=setTimeout(()=>use(who,store.get('profile','')===who),4000);return}
+  profileOp({op:'deleteProfile',name:who},Object.keys(profiles).find(n=>n!==who),'Deleted “'+who+'”.')};
+$('forget').onclick=()=>{access='';store.set('access','');store.set('profile','');location.reload()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)api('state').then(apply,()=>{})});
+const norm=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function index(){full=new Set();prefixes=new Set();
+  for(const t of history){full.add(norm(t));const p=t.split(':');for(let i=1;i<=p.length;i++)prefixes.add(norm(p.slice(0,i).join(':')))}
+  $('histinfo').textContent=history.length?history.length+' history entries loaded.':'No viewing history loaded yet, so nothing can be hidden as started.'}
+function parseCSV(s){const rows=[];let r=[],f='',q=false;s=s.replace(/^\uFEFF/,'');
+  for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f.replace(/\r$/,''));rows.push(r);r=[];f=''}else f+=c}
+  if(f||r.length){r.push(f);rows.push(r)}return rows}
+$('csv').onchange=async e=>{const file=e.target.files[0];if(!file)return;const rows=parseCSV(await file.text());await ready;
+  const col=(rows[0]||[]).findIndex(h=>h.trim().toLowerCase()==='title');
+  if(col<0){$('histinfo').textContent='That file has no Title column. Use the CSV from Netflix’s Viewing activity page.';return}
+  // The Edge extension names the Netflix profile it read. A file you pick goes to the profile on screen.
+  const from=$('csv').dataset.profile;delete $('csv').dataset.profile;
+  if(!from&&file.name==='synced-from-netflix.csv'){$('status').textContent='Your Edge extension is out of date. Install version 1.1 so it syncs to the right profile.';return}
+  let name=from?Object.keys(profiles).find(n=>n.toLowerCase()===from.toLowerCase()):who;
+  // An unnamed, never-loaded starter profile takes the Netflix name, keeping anything marked as watched.
+  if(!name&&Object.keys(profiles).join()==='Main'&&!profiles.Main.history.length){if(!await change({op:'renameProfile',name:'Main',to:from}))return;store.set('profile',from);name=from;profiles={[from]:profiles.Main}}
+  name=name||from;
+  const titles=[...new Set(rows.slice(1).map(r=>r[col]).filter(Boolean))];
+  if(JSON.stringify(titles)!==JSON.stringify(profiles[name]?.history)&&await change({op:'history',profile:name,titles}))profiles[name]={hidden:[],...profiles[name],history:titles};
+  if(profiles[name])use(profiles[who]?who:name,$('choose').hidden)};
+const seen=x=>{if(hidden.has(x.kind+x.id))return true;
+  return [x.title,x.original].filter(Boolean).map(norm).some(n=>n&&(x.kind==='tv'?prefixes:full).has(n))};
+function chips(){$('genres').replaceChildren(...Object.keys(G).map(n=>{const b=document.createElement('button');b.textContent=n;
+  const show=()=>{const s=picked.has(n)?'yes':without.has(n)?'no':'';b.dataset.state=s;b.setAttribute('aria-pressed',s==='yes');b.setAttribute('aria-label',n+(s==='yes'?', included':s==='no'?', excluded':''))};
+  b.onclick=()=>{if(picked.delete(n))without.add(n);else if(!without.delete(n))picked.add(n);show()};show();return b}))}
+// current: name of the saved search the criteria came from. '' when starting fresh.
+let current='';
+const fields=['q','type','style','lang','score','sort'],blank={q:'',type:'both',style:'',lang:'',score:'0',sort:'popularity',unseen:true,genres:[],without:[],match:'any'};
+const criteria=()=>({...Object.fromEntries(fields.map(f=>[f,$(f).value.trim()])),unseen:$('unseen').checked,genres:[...picked].sort(),without:[...without].sort(),match:$('match').value});
+const full_=o=>{const x={...blank,...o};return JSON.stringify(Object.keys(blank).map(k=>Array.isArray(x[k])?[...x[k]].sort():x[k]||blank[k]&&(k==='unseen'?false:blank[k])))};
+const changed=()=>full_(criteria())!==full_(saved[current]||blank);
+function fill(o){const x={...blank,...o};fields.forEach(f=>$(f).value=x[f]);$('unseen').checked=x.unseen;$('match').value=x.match;picked=new Set(x.genres);without=new Set(x.without);chips()}
+function listSaved(){$('saved').replaceChildren(new Option('New search',''),...Object.keys(saved).sort((a,b)=>a.localeCompare(b)).map(n=>new Option(n,n)));$('saved').value=current;draw()}
+let armed;
+function draw(){const c=changed();clearTimeout(armed);armed=0;
+  $('update').hidden=$('del').hidden=!current;$('update').textContent='Update “'+current+'”';$('update').disabled=!c;$('update').className=c?'main':'';
+  $('del').textContent='Delete “'+current+'”';
+  $('state').textContent=!current?'':c?'You have changed this search. Update it below, or just run it.':'No changes since it was saved.'}
+$('criteria').addEventListener('change',draw);$('q').oninput=draw;$('q').onkeydown=e=>{if(e.key==='Enter')start()};$('genres').addEventListener('click',draw);
+$('saved').onchange=()=>{current=$('saved').value;fill(saved[current]);$('savemsg').textContent='';draw();if(current)start()};
+$('clear').onclick=()=>{current='';fill();$('savemsg').textContent='';listSaved()};
+async function save(name,done){const value=criteria();if(!await change({op:'saveFilter',name,value},'savemsg'))return;saved[name]=value;current=name;listSaved();$('name').value='';$('savemsg').textContent=done}
+$('update').onclick=()=>save(current,'Updated “'+current+'”.');
+$('save').onclick=()=>{const n=$('name').value.trim();if(!n){$('savemsg').textContent='Type a name first.';$('name').focus();return}
+  if(Object.hasOwn(saved,n)){$('savemsg').textContent='You already have a search called “'+n+'”. '+(n===current?'Click Update to change it, or use another name.':'Use another name, or open that one and update it.');return}
+  save(n,'Saved “'+n+'”.')};
+$('name').onkeydown=e=>{if(e.key==='Enter')$('save').click()};
+$('del').onclick=async()=>{if(!armed){$('del').textContent='Click again to delete';armed=setTimeout(draw,4000);return}
+  const n=current;if(!await change({op:'deleteFilter',name:n},'savemsg'))return draw();delete saved[n];current='';listSaved();$('savemsg').textContent='Deleted “'+n+'”. Your criteria are still set.'};
+$('region').onchange=()=>change({op:'region',region:$('region').value});
+async function page(kind,n,c){const p=new URLSearchParams({kind,watch_region:c.region,page:n});if(c.q)p.set('q',c.q);
+  if(c.lang)p.set('with_original_language',c.lang);
+  const [,,country,keyword]=S[c.style];if(country)p.set('with_origin_country',country);if(keyword)p.set('with_keywords',keyword);
+  if(+c.score)p.set('vote_average.gte',c.score);
+  if(+c.score||c.sort==='vote_average')p.set('vote_count.gte','50');
+  const date=kind==='movie'?'primary_release_date':'first_air_date';
+  p.set('sort_by',(c.sort==='date'?date:c.sort)+'.desc');
+  if(c.sort==='date')p.set(date+'.lte',new Date().toISOString().slice(0,10));
+  const ids=l=>[...new Set(l.map(g=>G[g][kind==='movie'?0:1]).filter(Boolean))],inc=ids(c.genres),exc=ids(c.without).filter(i=>!inc.includes(i));
+  if(inc.length)p.set('with_genres',inc.join(c.match==='all'?',':'|'));
+  if(exc.length)p.set('without_genres',exc.join(','));
+  const d=await api('discover?'+p);
+  return{total:Math.min(d.total_pages,500),items:d.results.map(x=>({kind,id:x.id,title:x.title||x.name,original:x.original_title||x.original_name,lang:x.original_language,score:x.vote_average,pop:x.popularity,date:x.release_date||x.first_air_date||'',poster:x.poster_path}))}}
+function card(x){const a=document.createElement('article');a.className='card';let i;
+  if(x.poster){i=document.createElement('img');i.loading='lazy';i.alt='';i.src='https://image.tmdb.org/t/p/w342'+x.poster}else{i=document.createElement('div');i.className='noimg'}
+  const b=document.createElement('div');b.className='body';const l=document.createElement('a');l.textContent=x.title;l.href='https://www.netflix.com/search?q='+encodeURIComponent(x.title);l.target='_blank';l.rel='noopener';
+  const m=document.createElement('div');m.className='meta';m.textContent=[x.kind==='tv'?'Series':'Movie',x.date.slice(0,4),L[x.lang]||x.lang,x.score?x.score.toFixed(1)+'/10':'No score'].filter(Boolean).join(' · ');
+  const h=document.createElement('button');const k=x.kind+x.id;
+  const show=()=>{const on=hidden.has(k);a.classList.toggle('watched',on);h.textContent=on?'✓ Watched · Undo':'Mark as watched';h.setAttribute('aria-label',(on?'Undo watched: ':'Mark as watched: ')+x.title)};
+  h.onclick=async()=>{const on=hidden.has(k);h.disabled=true;const ok=await change({op:on?'unhide':'hide',profile:who,ids:[k]});h.disabled=false;
+    if(!ok){h.textContent='Not saved. Try again';return}on?hidden.delete(k):hidden.add(k);profiles[who].hidden=[...hidden];show()};show();
+  b.append(l,m,h);a.append(i,b);return a}
+async function load(){const id=run,c=cursor;$('more').hidden=true;$('status').textContent='Loading…';let added=0;
+  try{for(let tries=0;tries<8&&added<24&&c.kinds.length;tries++){c.n++;
+    const res=await Promise.all(c.kinds.map(k=>page(k,c.n,c)));if(id!==run)return;
+    c.kinds=c.kinds.filter((k,i)=>res[i].total>c.n);
+    const f={popularity:'pop',vote_average:'score',date:'date'}[c.sort];
+    const items=res.flatMap(r=>r.items).sort((a,b)=>a[f]<b[f]?1:a[f]>b[f]?-1:0);
+    for(const x of items){if(c.ids.has(x.kind+x.id))continue;c.ids.add(x.kind+x.id);if(c.unseen&&seen(x)){c.skipped++;continue}$('grid').append(card(x));added++;c.shown++}}
+    $('status').textContent=(c.shown?c.shown+' titles shown':'No titles match. Try '+(c.q?'another word, ':'')+'a lower score or fewer limits')+(c.unseen?', '+c.skipped+' already started and hidden.':'.');
+    $('more').hidden=!c.kinds.length}
+  catch(e){if(id===run)$('status').textContent=message(e)}}
+function start(){run++;$('grid').replaceChildren();$('more').hidden=true;
+  const genres=[...picked],type=$('type').value;
+  const kinds=(type==='both'?['movie','tv']:[type]).filter(k=>!genres.length||genres[$('match').value==='all'?'every':'some'](g=>G[g][k==='movie'?0:1]));
+  if(!kinds.length){$('status').textContent='TMDB has no '+genres.join($('match').value==='all'?' + ':' or ')+' genre for '+(type==='tv'?'series':'movies')+'. Pick another genre or type.';return}
+  cursor={q:$('q').value.trim(),region:$('region').value,style:$('style').value,lang:$('lang').value,score:$('score').value,sort:$('sort').value,unseen:$('unseen').checked,genres,without:[...without],match:$('match').value,kinds,n:0,ids:new Set(),shown:0,skipped:0};load()}
+$('go').onclick=start;$('more').onclick=load;
+index();chips();listSaved();
+access?open_():lock();
+</script></body></html>

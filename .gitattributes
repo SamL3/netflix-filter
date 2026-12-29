@@ -1,0 +1,5 @@
+* text=auto
+*.ps1 text eol=crlf
+*.png binary
+# Signed files: keep every byte
+*.svg -text
