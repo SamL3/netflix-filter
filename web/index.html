@@ -47,6 +47,7 @@ fieldset{border:0;padding:0;margin:16px 0}legend{font-size:14px;color:var(--dim)
 .card img,.noimg{width:100%;aspect-ratio:2/3;object-fit:cover;background:var(--line);display:block}
 .body{padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
 .body a{color:var(--ink);font-weight:600}
+.leaves{font-size:13px;font-weight:600;color:var(--no)}
 .watched img,.watched .noimg{opacity:.35}.watched .body button{color:var(--accent);border-color:var(--accent)}
 .meta{font-size:13px;color:var(--dim)}.body button{margin-top:auto;font-size:14px;min-height:36px;padding:5px}
 #more{display:block;margin:20px auto}footer{font-size:13px;color:var(--dim);margin-top:28px}
@@ -72,6 +73,7 @@ fieldset{border:0;padding:0;margin:16px 0}legend{font-size:14px;color:var(--dim)
 <label>Minimum score (of 10)<select id="score"><option value="0">Any</option><option>5</option><option>6</option><option>6.5</option><option>7</option><option>7.5</option><option>8</option><option>8.5</option></select></label>
 <label>Sort by<select id="sort"><option value="popularity">Popularity</option><option value="vote_average">Highest score</option><option value="date">Newest</option></select></label>
 <label class="check"><input type="checkbox" id="unseen" checked>Only not started</label>
+<label class="check"><input type="checkbox" id="leaving">Leaving soon</label>
 </div>
 <fieldset><legend>Genres: click once to include, twice to exclude, three times to clear</legend><div class="chips" id="genres"></div><label style="margin-top:12px;max-width:260px">Included genres<select id="match"><option value="any">Match any of them</option><option value="all">Match all of them</option></select></label></fieldset>
 </section>
@@ -91,7 +93,7 @@ fieldset{border:0;padding:0;margin:16px 0}legend{font-size:14px;color:var(--dim)
 </div><p class="meta" id="histinfo"></p><div class="group"><div class="row"><label>Add a profile<input id="newprofile" maxlength="40" placeholder="Same name as on Netflix"></label><button id="addprofile">Add</button>
 <label><span>Rename <b class="whoname"></b></span><input id="rename" maxlength="40"></label><button id="renamebtn">Rename</button><button id="delprofile" class="danger"></button></div><p class="meta" id="profmsg" role="status"></p></div>
 <div class="group"></div><button id="forget">Forget access key on this browser</button></section>
-<footer>This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data by JustWatch.<br><button id="setuplink" aria-expanded="false" aria-controls="setup">Setup</button></footer>
+<footer>This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data by JustWatch. Leaving dates by the Streaming Availability API.<br><button id="setuplink" aria-expanded="false" aria-controls="setup">Setup</button></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -174,11 +176,11 @@ function chips(){$('genres').replaceChildren(...Object.keys(G).map(n=>{const b=d
   b.onclick=()=>{if(picked.delete(n))without.add(n);else if(!without.delete(n))picked.add(n);show()};show();return b}))}
 // current: name of the saved search the criteria came from. '' when starting fresh.
 let current='';
-const fields=['q','type','style','lang','score','sort'],blank={q:'',type:'both',style:'',lang:'',score:'0',sort:'popularity',unseen:true,genres:[],without:[],match:'any'};
-const criteria=()=>({...Object.fromEntries(fields.map(f=>[f,$(f).value.trim()])),unseen:$('unseen').checked,genres:[...picked].sort(),without:[...without].sort(),match:$('match').value});
+const fields=['q','type','style','lang','score','sort'],blank={q:'',type:'both',style:'',lang:'',score:'0',sort:'popularity',unseen:true,leaving:false,genres:[],without:[],match:'any'};
+const criteria=()=>({...Object.fromEntries(fields.map(f=>[f,$(f).value.trim()])),unseen:$('unseen').checked,leaving:$('leaving').checked,genres:[...picked].sort(),without:[...without].sort(),match:$('match').value});
 const full_=o=>{const x={...blank,...o};return JSON.stringify(Object.keys(blank).map(k=>Array.isArray(x[k])?[...x[k]].sort():x[k]||blank[k]&&(k==='unseen'?false:blank[k])))};
 const changed=()=>full_(criteria())!==full_(saved[current]||blank);
-function fill(o){const x={...blank,...o};fields.forEach(f=>$(f).value=x[f]);$('unseen').checked=x.unseen;$('match').value=x.match;picked=new Set(x.genres);without=new Set(x.without);chips()}
+function fill(o){const x={...blank,...o};fields.forEach(f=>$(f).value=x[f]);$('unseen').checked=x.unseen;$('leaving').checked=x.leaving;$('match').value=x.match;picked=new Set(x.genres);without=new Set(x.without);chips()}
 function listSaved(){$('saved').replaceChildren(new Option('New search',''),...Object.keys(saved).sort((a,b)=>a.localeCompare(b)).map(n=>new Option(n,n)));$('saved').value=current;draw()}
 let armed;
 function draw(){const c=changed();clearTimeout(armed);armed=0;
@@ -197,7 +199,7 @@ $('name').onkeydown=e=>{if(e.key==='Enter')$('save').click()};
 $('del').onclick=async()=>{if(!armed){$('del').textContent='Click again to delete';armed=setTimeout(draw,4000);return}
   const n=current;if(!await change({op:'deleteFilter',name:n},'savemsg'))return draw();delete saved[n];current='';listSaved();$('savemsg').textContent='Deleted “'+n+'”. Your criteria are still set.'};
 $('region').onchange=()=>change({op:'region',region:$('region').value});
-async function page(kind,n,c){const p=new URLSearchParams({kind,watch_region:c.region,page:n});if(c.q)p.set('q',c.q);
+async function page(kind,n,c){const p=new URLSearchParams({kind,watch_region:c.region,page:n});if(c.q)p.set('q',c.q);if(c.leaving)p.set('leaving','1');
   if(c.lang)p.set('with_original_language',c.lang);
   const [,,country,keyword]=S[c.style];if(country)p.set('with_origin_country',country);if(keyword)p.set('with_keywords',keyword);
   if(+c.score)p.set('vote_average.gte',c.score);
@@ -209,7 +211,7 @@ async function page(kind,n,c){const p=new URLSearchParams({kind,watch_region:c.r
   if(inc.length)p.set('with_genres',inc.join(c.match==='all'?',':'|'));
   if(exc.length)p.set('without_genres',exc.join(','));
   const d=await api('discover?'+p);
-  return{total:Math.min(d.total_pages,500),items:d.results.map(x=>({kind,id:x.id,title:x.title||x.name,original:x.original_title||x.original_name,lang:x.original_language,score:x.vote_average,pop:x.popularity,date:x.release_date||x.first_air_date||'',poster:x.poster_path}))}}
+  return{total:Math.min(d.total_pages,500),items:d.results.map(x=>({kind,id:x.id,title:x.title||x.name,original:x.original_title||x.original_name,lang:x.original_language,score:x.vote_average,pop:x.popularity,date:x.release_date||x.first_air_date||'',poster:x.poster_path,leaves:x.leaves}))}}
 function card(x){const a=document.createElement('article');a.className='card';let i;
   if(x.poster){i=document.createElement('img');i.loading='lazy';i.alt='';i.src='https://image.tmdb.org/t/p/w342'+x.poster}else{i=document.createElement('div');i.className='noimg'}
   const b=document.createElement('div');b.className='body';const l=document.createElement('a');l.textContent=x.title;l.href='https://www.netflix.com/search?q='+encodeURIComponent(x.title);l.target='_blank';l.rel='noopener';
@@ -218,22 +220,24 @@ function card(x){const a=document.createElement('article');a.className='card';le
   const show=()=>{const on=hidden.has(k);a.classList.toggle('watched',on);h.textContent=on?'✓ Watched · Undo':'Mark as watched';h.setAttribute('aria-label',(on?'Undo watched: ':'Mark as watched: ')+x.title)};
   h.onclick=async()=>{const on=hidden.has(k);h.disabled=true;const ok=await change({op:on?'unhide':'hide',profile:who,ids:[k]});h.disabled=false;
     if(!ok){h.textContent='Not saved. Try again';return}on?hidden.delete(k):hidden.add(k);profiles[who].hidden=[...hidden];show()};show();
-  b.append(l,m,h);a.append(i,b);return a}
+  b.append(l,m);
+  if(x.leaves!==undefined){const d=document.createElement('div');d.className='leaves';d.textContent=x.leaves?'Leaves '+new Date(x.leaves*1000).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'Leaving soon';b.append(d)}
+  b.append(h);a.append(i,b);return a}
 async function load(){const id=run,c=cursor;$('more').hidden=true;$('status').textContent='Loading…';let added=0;
   try{for(let tries=0;tries<8&&added<24&&c.kinds.length;tries++){c.n++;
     const res=await Promise.all(c.kinds.map(k=>page(k,c.n,c)));if(id!==run)return;
     c.kinds=c.kinds.filter((k,i)=>res[i].total>c.n);
     const f={popularity:'pop',vote_average:'score',date:'date'}[c.sort];
-    const items=res.flatMap(r=>r.items).sort((a,b)=>a[f]<b[f]?1:a[f]>b[f]?-1:0);
+    const items=res.flatMap(r=>r.items).sort((a,b)=>c.leaving&&(a.leaves||1e12)-(b.leaves||1e12)||(a[f]<b[f]?1:a[f]>b[f]?-1:0));
     for(const x of items){if(c.ids.has(x.kind+x.id))continue;c.ids.add(x.kind+x.id);if(c.unseen&&seen(x)){c.skipped++;continue}$('grid').append(card(x));added++;c.shown++}}
-    $('status').textContent=(c.shown?c.shown+' titles shown':'No titles match. Try '+(c.q?'another word, ':'')+'a lower score or fewer limits')+(c.unseen?', '+c.skipped+' already started and hidden.':'.');
+    $('status').textContent=(c.shown?c.shown+' titles shown':'No titles match. Try '+(c.leaving?'turning off Leaving soon, ':'')+(c.q?'another word, ':'')+'a lower score or fewer limits')+(c.unseen?', '+c.skipped+' already started and hidden.':'.');
     $('more').hidden=!c.kinds.length}
   catch(e){if(id===run)$('status').textContent=message(e)}}
 function start(){run++;$('grid').replaceChildren();$('more').hidden=true;
   const genres=[...picked],type=$('type').value;
   const kinds=(type==='both'?['movie','tv']:[type]).filter(k=>!genres.length||genres[$('match').value==='all'?'every':'some'](g=>G[g][k==='movie'?0:1]));
   if(!kinds.length){$('status').textContent='TMDB has no '+genres.join($('match').value==='all'?' + ':' or ')+' genre for '+(type==='tv'?'series':'movies')+'. Pick another genre or type.';return}
-  cursor={q:$('q').value.trim(),region:$('region').value,style:$('style').value,lang:$('lang').value,score:$('score').value,sort:$('sort').value,unseen:$('unseen').checked,genres,without:[...without],match:$('match').value,kinds,n:0,ids:new Set(),shown:0,skipped:0};load()}
+  cursor={leaving:$('leaving').checked,q:$('q').value.trim(),region:$('region').value,style:$('style').value,lang:$('lang').value,score:$('score').value,sort:$('sort').value,unseen:$('unseen').checked,genres,without:[...without],match:$('match').value,kinds,n:0,ids:new Set(),shown:0,skipped:0};load()}
 $('go').onclick=start;$('more').onclick=load;
 index();chips();listSaved();
 access?open_():lock();

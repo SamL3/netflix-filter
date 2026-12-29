@@ -15,7 +15,7 @@ const free = (s, name) => { if (Object.keys(s.profiles).some(n => n.toLowerCase(
 const ops = {
   saveFilter: ({ name, value: v }) => {
     if (!text(name, 80) || !v || typeof v !== 'object' || !Array.isArray(v.genres)) bad();
-    const f = { q: String(v.q || '').slice(0, 100), type: String(v.type), style: String(v.style || ''), lang: String(v.lang), score: String(v.score), sort: String(v.sort), unseen: !!v.unseen, genres: v.genres.slice(0, 40).map(String),
+    const f = { q: String(v.q || '').slice(0, 100), type: String(v.type), style: String(v.style || ''), lang: String(v.lang), score: String(v.score), sort: String(v.sort), unseen: !!v.unseen, leaving: !!v.leaving, genres: v.genres.slice(0, 40).map(String),
       without: Array.isArray(v.without) ? v.without.slice(0, 40).map(String) : [], match: v.match === 'all' ? 'all' : 'any' };
     return s => put(s.filters, name, f);
   },

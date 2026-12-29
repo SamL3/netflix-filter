@@ -3,13 +3,15 @@
     .\setup.ps1                 first run, or redeploy after changing files
     .\setup.ps1 -NewAccessKey   replace the access key (every browser will ask again)
     .\setup.ps1 -NewTmdbKey     replace the TMDB key
+    .\setup.ps1 -NewLeavingKey  add or replace the optional key for Leaving soon
 #>
 param(
   [string]$App = 'nfs-filter',
   [string]$Group = 'rg-nfs',
   [string]$StorageLocation = 'westus3',
   [switch]$NewAccessKey,
-  [switch]$NewTmdbKey
+  [switch]$NewTmdbKey,
+  [switch]$NewLeavingKey
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -23,11 +25,18 @@ $settings = az staticwebapp appsettings list -n $App -g $Group -o json | Out-Str
 Check 'Reading the app settings'
 $tmdb = $settings.properties.TMDB_KEY
 $access = $settings.properties.ACCESS_KEY
+$leaving = $settings.properties.LEAVING_KEY
 
 if (-not $tmdb -or $NewTmdbKey) {
   $secure = Read-Host 'Paste your TMDB API key or read token' -AsSecureString
   $tmdb = [System.Net.NetworkCredential]::new('', $secure).Password.Trim()
   if (-not $tmdb) { throw 'No TMDB key was entered.' }
+}
+if (-not $leaving -or $NewLeavingKey) {
+  Write-Host 'Optional: a free key from https://developers.movieofthenight.com turns on the Leaving soon filter.'
+  $secure = Read-Host 'Paste that key, or press Enter to skip' -AsSecureString
+  $entered = [System.Net.NetworkCredential]::new('', $secure).Password.Trim()
+  if ($entered) { $leaving = $entered } elseif (-not $leaving) { $leaving = 'none' }
 }
 if (-not $access -or $NewAccessKey) {
   # 20 characters from a 32-letter alphabet (100 bits)
@@ -52,7 +61,7 @@ Check 'Creating the storage container'
 $dataKey = az storage account keys list -n $storage -g $Group --query "[0].value" -o tsv
 Check 'Reading the storage key'
 
-az staticwebapp appsettings set -n $App -g $Group --setting-names "TMDB_KEY=$tmdb" "ACCESS_KEY=$access" "DATA_ACCOUNT=$storage" "DATA_KEY=$dataKey" -o none
+az staticwebapp appsettings set -n $App -g $Group --setting-names "TMDB_KEY=$tmdb" "ACCESS_KEY=$access" "LEAVING_KEY=$leaving" "DATA_ACCOUNT=$storage" "DATA_KEY=$dataKey" -o none
 Check 'Saving the app settings'
 
 $env:SWA_CLI_DEPLOYMENT_TOKEN = az staticwebapp secrets list -n $App -g $Group --query "properties.apiKey" -o tsv

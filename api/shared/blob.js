@@ -1,7 +1,7 @@
 // Reads and writes one private JSON file in Azure Blob Storage (Shared Key signing, no packages needed).
 const crypto = require('crypto');
-async function call(method, { body, match, noneMatch } = {}) {
-  const account = process.env.DATA_ACCOUNT, path = '/nfs/state.json';
+async function call(method, { body, match, noneMatch, file = 'state.json' } = {}) {
+  const account = process.env.DATA_ACCOUNT, path = `/nfs/${file}`;
   const base = process.env.DATA_ENDPOINT || `https://${account}.blob.core.windows.net`;
   const url = new URL(base + path);
   const x = { 'x-ms-date': new Date().toUTCString(), 'x-ms-version': '2021-08-06' };
@@ -42,4 +42,15 @@ async function update(change) {
   }
   throw Error('Storage was busy.');
 }
-module.exports = { load, update };
+// Plain read and write for files that can be rebuilt, such as the Leaving soon list.
+async function read(file) {
+  const r = await call('GET', { file });
+  if (r.status === 404) return null;
+  if (!r.ok) throw Error(`Storage read failed: ${r.status}`);
+  return r.json();
+}
+async function write(file, data) {
+  const r = await call('PUT', { file, body: JSON.stringify(data) });
+  if (!r.ok) throw Error(`Storage write failed: ${r.status}`);
+}
+module.exports = { load, update, read, write };

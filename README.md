@@ -9,6 +9,7 @@ A small personal site for finding something to watch on Netflix. Filter by langu
 - **Filters:** movies or series, original language, film industry (Bollywood, Korean, anime and more), minimum score, and sort order
 - **Genres:** include some, exclude others, and match any or all
 - **Word search:** matches titles and TMDB topics, so "heist" also finds heist movies without the word in their name
+- **Leaving soon (optional):** shows titles that leave Netflix in the next 31 days, soonest first
 - **Saved searches:** save, update and delete, shared across your devices
 - **Profiles:** each has its own watch history and watched marks, and each browser remembers its profile
 - **No accounts:** one access key, entered once per browser
@@ -33,6 +34,7 @@ You need:
 - [Node.js](https://nodejs.org), for the deployment tool
 - A free [TMDB](https://www.themoviedb.org) API key
 - PowerShell
+- Optional: a free [Streaming Availability API](https://developers.movieofthenight.com) key, for the Leaving soon filter
 
 **1. Create the Static Web App**
 
@@ -48,7 +50,7 @@ az staticwebapp create -n nfs-filter -g rg-nfs -l westus2 --sku Free
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-It asks for your TMDB key, deploys the site and prints your access key. Keep the access key in a password manager.
+It asks for your TMDB key and the optional Leaving soon key, deploys the site and prints your access key. Keep the access key in a password manager.
 
 Run the same command again to deploy changes. Your keys and data are kept.
 
@@ -58,6 +60,7 @@ Run the same command again to deploy changes. Your keys and data are kept.
 | `-StorageLocation` | Region for the storage account (default `westus3`) |
 | `-NewAccessKey` | Replace the access key. Every browser asks for the new one |
 | `-NewTmdbKey` | Replace the TMDB key |
+| `-NewLeavingKey` | Add or replace the Leaving soon key |
 
 **3. Use your own domain (optional)**
 
@@ -95,11 +98,12 @@ The extension opens your watch history in a background tab, presses **Show More*
 - Language means the original language, not dubs or subtitles.
 - TMDB has no Horror, Romance or Thriller genre for series.
 - Netflix history cannot show whether you finished a title, only that you started it.
+- Leaving dates come from a third party, so some can be missing or have no exact date. The list is fetched at most once a day.
 - The extension depends on Netflix's page layout and may break if Netflix changes it.
 
 ## Credits and disclaimer
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data is by JustWatch.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data is by JustWatch. Leaving dates are by the Streaming Availability API from Movie of the Night.
 
 This is an independent personal project. It is not affiliated with, endorsed by or sponsored by Netflix. Netflix is a trademark of Netflix, Inc.
 
