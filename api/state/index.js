@@ -22,6 +22,13 @@ const ops = {
   deleteFilter: ({ name }) => text(name, 80) ? s => { delete s.filters[name]; } : bad(),
   hide: ({ profile, ids }) => validIds(ids) ? s => { const p = who(s, profile); p.hidden = [...new Set([...p.hidden, ...ids])]; } : bad(),
   unhide: ({ profile, ids }) => validIds(ids) ? s => { const p = who(s, profile); p.hidden = p.hidden.filter(i => !ids.includes(i)); } : bad(),
+  // The hidden list. It keeps the title, year and poster so the list can be shown without asking TMDB.
+  block: ({ profile, item: i }) => {
+    if (!i || !validIds([i.id]) || !text(i.title, 300)) bad();
+    const item = { id: i.id, title: i.title, year: /^\d{4}$/.test(i.year) ? i.year : '', poster: /^\/[\w.-]{1,100}$/.test(i.poster) ? i.poster : '' };
+    return s => { const p = who(s, profile); p.blocked = [item, ...(p.blocked || []).filter(b => b.id !== item.id)]; };
+  },
+  unblock: ({ profile, id }) => validIds([id]) ? s => { const p = who(s, profile); p.blocked = (p.blocked || []).filter(b => b.id !== id); } : bad(),
   // Creates the profile if it is new, so the Edge extension can sync one that isn't here yet.
   history: ({ profile, titles }) => {
     if (!validName(profile) || !Array.isArray(titles) || titles.length > 100000 || !titles.every(t => text(t, 1000))) bad();

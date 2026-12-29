@@ -11,7 +11,8 @@ A small personal site for finding something to watch on Netflix. Filter by langu
 - **Word search:** matches titles and TMDB topics, so "heist" also finds heist movies without the word in their name
 - **Leaving soon (optional):** shows titles that leave Netflix in the next 31 days, soonest first
 - **Saved searches:** save, update and delete, shared across your devices
-- **Profiles:** each has its own watch history and watched marks, and each browser remembers its profile
+- **Hidden list:** hide titles you never want to see, and take them off the list again
+- **Profiles:** each has its own watch history, watched marks and hidden list, and each browser remembers its profile
 - **No accounts:** one access key, entered once per browser
 - **Edge extension (optional):** copies your Netflix watch history into the site
 

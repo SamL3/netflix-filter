@@ -37,7 +37,9 @@ h2{font-size:18px;margin:0;display:flex;align-items:center;gap:10px}h2 small{fon
 h2 span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on);font-size:15px}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .load{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}.load select{min-width:220px}.load .meta,#savemsg{margin:0}#savemsg:not(:empty){margin-top:12px}
-.word{max-width:460px;margin-bottom:14px}.runbar{display:flex;align-items:center;gap:20px}#go{padding:10px 28px;font-size:17px}
+.word{max-width:460px;margin-bottom:14px}.runbar{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}#hiddenbtn{margin-left:auto}
+#hiddenfor{all:unset}#hiddenlist h2{gap:5px}#hiddenlist .meta{margin:0}#hiddenmsg:not(:empty){margin-bottom:10px}#hiddenrows{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
+#hiddenrows li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}#hiddenrows img,.noposter{width:40px;height:60px;object-fit:cover;border-radius:4px;background:var(--line);flex:none}.ht{flex:1;min-width:0;overflow-wrap:anywhere}.ht .meta{display:block}#hiddenrows button{font-size:14px;min-height:36px;padding:5px 10px}#go{padding:10px 28px;font-size:17px}
 #del,.danger{color:var(--no)}
 fieldset{border:0;padding:0;margin:16px 0}legend{font-size:14px;color:var(--dim);padding:0;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:7px}.chips button{min-height:36px;padding:5px 12px;border-radius:18px;font-size:14px}
@@ -48,8 +50,8 @@ fieldset{border:0;padding:0;margin:16px 0}legend{font-size:14px;color:var(--dim)
 .body{padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
 .body a{color:var(--ink);font-weight:600}
 .leaves{font-size:13px;font-weight:600;color:var(--no)}
-.watched img,.watched .noimg{opacity:.35}.watched .body button{color:var(--accent);border-color:var(--accent)}
-.meta{font-size:13px;color:var(--dim)}.body button{margin-top:auto;font-size:14px;min-height:36px;padding:5px}
+.watched img,.watched .noimg,.blocked img,.blocked .noimg{opacity:.35}.acts{margin-top:auto;display:grid;gap:6px}.body button[data-on=true]{color:var(--accent);border-color:var(--accent)}
+.meta{font-size:13px;color:var(--dim)}.body button{font-size:14px;min-height:36px;padding:5px}
 #more{display:block;margin:20px auto}footer{font-size:13px;color:var(--dim);margin-top:28px}
 #gate{max-width:420px;margin:12vh auto 0;display:grid;gap:14px}#gate p{margin:0}
 [hidden]{display:none!important}
@@ -84,7 +86,9 @@ fieldset{border:0;padding:0;margin:16px 0}legend{font-size:14px;color:var(--dim)
 <button id="del" hidden></button></div>
 <p class="meta" id="savemsg" role="status"></p>
 </section>
-<section class="panel runbar"><h2><span>3</span>Run it</h2><button class="main" id="go">Run search</button></section>
+<section class="panel runbar"><h2><span>3</span>Run it</h2><button class="main" id="go">Run search</button><button id="hiddenbtn" aria-expanded="false" aria-controls="hiddenlist">Hidden list (0)</button></section>
+<section class="panel" id="hiddenlist" hidden><div class="head"><h2>Hidden from <span id="hiddenfor"></span></h2><button id="hiddenclose">Close</button></div>
+<p class="meta" id="hiddenempty">Nothing is hidden. Click “Hide from list” on a title to add it here.</p><p class="meta" id="hiddenmsg" role="status"></p><ul id="hiddenrows"></ul></section>
 <div id="status" role="status"></div><div id="grid"></div><button id="more" hidden>Load more</button>
 <section class="panel" id="setup" hidden><div class="head"><h2>Setup</h2><button id="setupclose">Close</button></div>
 <div class="row">
@@ -108,7 +112,7 @@ for(const [k,v] of Object.entries(S))$('style').add(new Option(v[0],k));
 // An industry sets its own language; picking a different language clears the industry.
 $('style').onchange=()=>{$('lang').value=S[$('style').value][1]||''};
 $('lang').onchange=()=>{const l=S[$('style').value][1];if(l&&l!==$('lang').value)$('style').value=''};
-let picked=new Set(),without=new Set(),history=[],hidden=new Set(),profiles={},who='',saved={},access=store.get('access',''),run=0,cursor=null;
+let picked=new Set(),without=new Set(),history=[],hidden=new Set(),blocked=new Map(),shows=new Map(),profiles={},who='',saved={},access=store.get('access',''),run=0,cursor=null;
 let full,prefixes,unlocked;
 const ready=new Promise(r=>unlocked=r);
 async function api(path,body){const r=await fetch('/api/'+path,{headers:{'X-Access-Key':access,...(body&&{'Content-Type':'application/json'})},...(body&&{method:'POST',body:JSON.stringify(body)})});
@@ -121,12 +125,24 @@ function apply(s){profiles=s.profiles;saved=s.filters;$('region').value=s.region
   const names=Object.keys(profiles),mine=store.get('profile','');
   if(names.includes(mine))use(mine);else if(names.length===1)use(names[0]);else{use(names[0],false);choose()}}
 // Switches profile. The choice is remembered in this browser only.
-function use(name,remember=true){who=name;history=profiles[who].history;hidden=new Set(profiles[who].hidden);if(remember){store.set('profile',who);$('choose').hidden=true}
+function use(name,remember=true){who=name;history=profiles[who].history;hidden=new Set(profiles[who].hidden);setBlocked(profiles[who].blocked||[]);if(remember){store.set('profile',who);$('choose').hidden=true}
   $('who').replaceChildren(...Object.keys(profiles).map(n=>new Option(n,n)));$('who').value=who;document.querySelectorAll('.whoname').forEach(e=>e.textContent=who);
   clearTimeout(delArmed);delArmed=0;$('delprofile').textContent='Delete '+who;$('delprofile').hidden=Object.keys(profiles).length<2;index()}
 let delArmed=0;
+const ask=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b};
+// The hidden list: titles this profile never wants to see in results.
+function setBlocked(list){profiles[who].blocked=list;blocked=new Map(list.map(b=>[b.id,b]));$('hiddenbtn').textContent='Hidden list ('+list.length+')';
+  $('hiddenfor').textContent=who;$('hiddenempty').hidden=!!list.length;
+  $('hiddenrows').replaceChildren(...list.map(b=>{const li=document.createElement('li');let i;
+    if(b.poster){i=document.createElement('img');i.src='https://image.tmdb.org/t/p/w92'+b.poster;i.alt='';i.loading='lazy'}else{i=document.createElement('span');i.className='noposter'}
+    const t=document.createElement('span');t.className='ht';t.textContent=b.title;const m=document.createElement('span');m.className='meta';m.textContent=[b.id.startsWith('tv')?'Series':'Movie',b.year].filter(Boolean).join(' · ');t.append(m);
+    const x=ask('Remove from hidden',async()=>{x.disabled=true;if(!await unblock(b.id,'hiddenmsg')){x.disabled=false;return}$('hiddenmsg').textContent='“'+b.title+'” is off the hidden list and can show up in your next search.'});x.setAttribute('aria-label','Remove '+b.title+' from the hidden list');
+    li.append(i,t,x);return li}));shows.forEach(f=>f())}
+async function block(item){const w=who;if(!await change({op:'block',profile:w,item}))return false;if(w===who)setBlocked([item,...profiles[w].blocked.filter(b=>b.id!==item.id)]);return true}
+async function unblock(id,where){const w=who;if(!await change({op:'unblock',profile:w,id},where))return false;if(w===who)setBlocked(profiles[w].blocked.filter(b=>b.id!==id));return true}
+function hiddenList(open){$('hiddenlist').hidden=!open;$('hiddenbtn').setAttribute('aria-expanded',open);$('hiddenmsg').textContent='';if(open)$('hiddenlist').scrollIntoView({block:'nearest'})}
 function choose(){$('choose').hidden=false;$('chooser').replaceChildren(...Object.keys(profiles).map(n=>{const b=document.createElement('button');b.className='main';b.textContent=n;b.onclick=()=>switchTo(n);return b}))}
-function switchTo(n){use(n);if(cursor)start()}
+function switchTo(n){$('hiddenmsg').textContent='';use(n);if(cursor)start()}
 // The first time this browser signs in, anything it saved before syncing existed is moved up.
 async function migrate(s){if(store.get('moved',false))return s;let n=0;
   const f=store.get('saved',{}),h=store.get('hidden',[]),t=store.get('history',[]);
@@ -139,6 +155,7 @@ async function open_(){try{const s=await migrate(await api('state'));store.set('
   catch(e){if($('gate').hidden||$('gatemsg').textContent==='Checking…'){lock(message(e));$('access').value=access}}}
 $('gate').onsubmit=e=>{e.preventDefault();access=$('access').value.trim();$('gatemsg').textContent='Checking…';open_()};
 function setup(open){$('setup').hidden=!open;$('setuplink').setAttribute('aria-expanded',open);if(open)$('setup').scrollIntoView({block:'center'});else $('setuplink').focus()}
+$('hiddenbtn').onclick=()=>hiddenList($('hiddenlist').hidden);$('hiddenclose').onclick=()=>{hiddenList(false);$('hiddenbtn').focus()};
 $('setuplink').onclick=()=>setup($('setup').hidden);$('setupclose').onclick=()=>setup(false);
 $('who').onchange=()=>switchTo($('who').value);
 async function profileOp(body,next,done){$('profmsg').textContent='';if(!await change(body,'profmsg'))return;store.set('profile',next);apply(await api('state'));$('profmsg').textContent=done;if(cursor)start()}
@@ -217,27 +234,30 @@ function card(x){const a=document.createElement('article');a.className='card';le
   const b=document.createElement('div');b.className='body';const l=document.createElement('a');l.textContent=x.title;l.href='https://www.netflix.com/search?q='+encodeURIComponent(x.title);l.target='_blank';l.rel='noopener';
   const m=document.createElement('div');m.className='meta';m.textContent=[x.kind==='tv'?'Series':'Movie',x.date.slice(0,4),L[x.lang]||x.lang,x.score?x.score.toFixed(1)+'/10':'No score'].filter(Boolean).join(' · ');
   const h=document.createElement('button');const k=x.kind+x.id;
-  const show=()=>{const on=hidden.has(k);a.classList.toggle('watched',on);h.textContent=on?'✓ Watched · Undo':'Mark as watched';h.setAttribute('aria-label',(on?'Undo watched: ':'Mark as watched: ')+x.title)};
+  const show=()=>{const on=hidden.has(k);a.classList.toggle('watched',on);h.dataset.on=on;h.textContent=on?'✓ Watched · Undo':'Mark as watched';h.setAttribute('aria-label',(on?'Undo watched: ':'Mark as watched: ')+x.title)};
   h.onclick=async()=>{const on=hidden.has(k);h.disabled=true;const ok=await change({op:on?'unhide':'hide',profile:who,ids:[k]});h.disabled=false;
     if(!ok){h.textContent='Not saved. Try again';return}on?hidden.delete(k):hidden.add(k);profiles[who].hidden=[...hidden];show()};show();
   b.append(l,m);
   if(x.leaves!==undefined){const d=document.createElement('div');d.className='leaves';d.textContent=x.leaves?'Leaves '+new Date(x.leaves*1000).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'Leaving soon';b.append(d)}
-  b.append(h);a.append(i,b);return a}
+  const hb=ask('',async()=>{const on=blocked.has(k);hb.disabled=true;const ok=await(on?unblock(k):block({id:k,title:x.title,year:x.date.slice(0,4),poster:x.poster||''}));hb.disabled=false;if(!ok)hb.textContent='Not saved. Try again'});
+  const showHidden=()=>{const on=blocked.has(k);a.classList.toggle('blocked',on);hb.dataset.on=on;hb.textContent=on?'✓ Hidden · Undo':'Hide from list';hb.setAttribute('aria-label',(on?'Undo hide: ':'Hide from list: ')+x.title)};
+  shows.set(k,showHidden);showHidden();
+  const acts=document.createElement('div');acts.className='acts';acts.append(h,hb);b.append(acts);a.append(i,b);return a}
 async function load(){const id=run,c=cursor;$('more').hidden=true;$('status').textContent='Loading…';let added=0;
   try{for(let tries=0;tries<8&&added<24&&c.kinds.length;tries++){c.n++;
     const res=await Promise.all(c.kinds.map(k=>page(k,c.n,c)));if(id!==run)return;
     c.kinds=c.kinds.filter((k,i)=>res[i].total>c.n);
     const f={popularity:'pop',vote_average:'score',date:'date'}[c.sort];
     const items=res.flatMap(r=>r.items).sort((a,b)=>c.leaving&&(a.leaves||1e12)-(b.leaves||1e12)||(a[f]<b[f]?1:a[f]>b[f]?-1:0));
-    for(const x of items){if(c.ids.has(x.kind+x.id))continue;c.ids.add(x.kind+x.id);if(c.unseen&&seen(x)){c.skipped++;continue}$('grid').append(card(x));added++;c.shown++}}
-    $('status').textContent=(c.shown?c.shown+' titles shown':'No titles match. Try '+(c.leaving?'turning off Leaving soon, ':'')+(c.q?'another word, ':'')+'a lower score or fewer limits')+(c.unseen?', '+c.skipped+' already started and hidden.':'.');
+    for(const x of items){if(c.ids.has(x.kind+x.id))continue;c.ids.add(x.kind+x.id);if(blocked.has(x.kind+x.id)){c.blocked++;continue}if(c.unseen&&seen(x)){c.skipped++;continue}$('grid').append(card(x));added++;c.shown++}}
+    $('status').textContent=(c.shown?c.shown+' titles shown':'No titles match. Try '+(c.leaving?'turning off Leaving soon, ':'')+(c.q?'another word, ':'')+'a lower score or fewer limits')+(c.unseen&&c.skipped?', '+c.skipped+' left out as already started':'')+(c.blocked?', '+c.blocked+' on your hidden list':'')+'.';
     $('more').hidden=!c.kinds.length}
   catch(e){if(id===run)$('status').textContent=message(e)}}
-function start(){run++;$('grid').replaceChildren();$('more').hidden=true;
+function start(){run++;shows.clear();$('grid').replaceChildren();$('more').hidden=true;
   const genres=[...picked],type=$('type').value;
   const kinds=(type==='both'?['movie','tv']:[type]).filter(k=>!genres.length||genres[$('match').value==='all'?'every':'some'](g=>G[g][k==='movie'?0:1]));
   if(!kinds.length){$('status').textContent='TMDB has no '+genres.join($('match').value==='all'?' + ':' or ')+' genre for '+(type==='tv'?'series':'movies')+'. Pick another genre or type.';return}
-  cursor={leaving:$('leaving').checked,q:$('q').value.trim(),region:$('region').value,style:$('style').value,lang:$('lang').value,score:$('score').value,sort:$('sort').value,unseen:$('unseen').checked,genres,without:[...without],match:$('match').value,kinds,n:0,ids:new Set(),shown:0,skipped:0};load()}
+  cursor={leaving:$('leaving').checked,q:$('q').value.trim(),region:$('region').value,style:$('style').value,lang:$('lang').value,score:$('score').value,sort:$('sort').value,unseen:$('unseen').checked,genres,without:[...without],match:$('match').value,kinds,n:0,ids:new Set(),shown:0,skipped:0,blocked:0};load()}
 $('go').onclick=start;$('more').onclick=load;
 index();chips();listSaved();
 access?open_():lock();
